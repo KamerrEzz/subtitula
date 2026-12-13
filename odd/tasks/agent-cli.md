@@ -34,7 +34,7 @@ to stdout, and `main.py` imports tkinter at module level.
 - [x] T1 Per-user data/output dirs for package installs + env overrides; `[build-system]` and `subtitula-cli` script entry.
 - [x] T2 CLI core: parser, output contract, `transcribe` (files, folders, YouTube videos/playlists) and `probe`.
 - [x] T3 Library and environment commands: `list`, `show`, `models`, `doctor`, `version`.
-- [ ] T4 Agent skill: `skill` prints SKILL.md with the resolved executable; `--install DIR` writes it.
+- [x] T4 Agent skill: `skill` prints SKILL.md with the resolved executable; `--install DIR` writes it.
 - [ ] T5 Packaging and docs: `subtitula-cli.exe` console target, README CLI + Linux sections.
 - [ ] T6 Bump to 0.3.0, build installer, tag `v0.3.0`.
 
@@ -47,4 +47,5 @@ to stdout, and `main.py` imports tkinter at module level.
 ## Evidence
 - T1: RED 6 failed (new paths tests), GREEN full suite 266 passed (baseline 259), commit 7ace35a.
 - T2: RED collection error (no whisper_studio.cli.context), GREEN 26 CLI tests; full suite 292 passed, commit 6fe76c0.
-- T3: RED 13 errors (CliContext lacked diagnostics/model_downloader, commands missing), GREEN 13 library tests; full suite 305 passed.
+- T3: RED 13 errors (CliContext lacked diagnostics/model_downloader, commands missing), GREEN 13 library tests; full suite 305 passed, commit 119e5cd.
+- T4: RED collection error (no whisper_studio.cli.skill), GREEN 6 skill tests; full suite 311 passed.

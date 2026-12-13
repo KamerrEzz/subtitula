@@ -17,7 +17,7 @@ def common_options() -> argparse.ArgumentParser:
 
 
 def build_parser() -> JsonArgumentParser:
-    from whisper_studio.cli import library, runner
+    from whisper_studio.cli import library, runner, skill
 
     common = common_options()
     parser = JsonArgumentParser(
@@ -26,6 +26,6 @@ def build_parser() -> JsonArgumentParser:
         description="Transcribe local media and YouTube videos. Every command prints one JSON object on stdout.",
     )
     sub: Any = parser.add_subparsers(dest="command", metavar="COMMAND")
-    for module in (runner, library):
+    for module in (runner, library, skill):
         module.register(sub, common)
     return parser
