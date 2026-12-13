@@ -108,6 +108,70 @@ O haz doble clic en `start.bat`, que instala lo necesario y abre la aplicación.
 La primera vez que uses un modelo se descarga automáticamente (de `tiny`, unos 75 MB, a
 `large-v3`, unos 3 GB) en `data/models`.
 
+## Uso desde la terminal y agentes de IA (CLI)
+
+`subtitula-cli` transcribe sin abrir la ventana. Cada comando imprime **un único objeto JSON** por stdout, así
+que un agente (o un script) puede leer el resultado sin interpretar texto.
+
+### Instalar el CLI
+
+- **Windows (instalador)**: `subtitula-cli.exe` queda en la carpeta de instalación
+  (`C:\Program Files\Subtitula`). El instalador no modifica el PATH; usa la ruta completa o añádela tú.
+- **Linux y macOS**: instala FFmpeg con tu gestor de paquetes (por ejemplo `sudo apt install ffmpeg` o
+  `brew install ffmpeg`) y después `uv tool install git+https://github.com/KamerrEzz/subtitula`.
+  Si usas `pipx`, es equivalente. En Linux la GPU requiere CUDA 12 y cuDNN 9 instalados en el sistema; sin ellos se usa la CPU.
+- **Desde el código**: `uv run subtitula-cli <comando>`.
+
+### Comandos
+
+| Comando | Qué hace |
+|---------|----------|
+| `transcribe ENTRADA...` | Transcribe archivos, carpetas (recursivo) o enlaces de YouTube; una lista da un trabajo por video. |
+| `probe URL` | Título, duración y videos de un enlace de YouTube, sin descargar. |
+| `list` | Transcripciones terminadas, de la más reciente a la más antigua (`--query`, `--limit`, `--output-dir`). |
+| `show DESTINO` | Metadatos, archivos y texto de una transcripción (`--no-text`, `--segments`). |
+| `models` | Modelos instalados; `--download NOMBRE` descarga uno. |
+| `doctor` | Diagnóstico de FFmpeg, GPU y carpetas (`--deep-cuda`). |
+| `skill` | Imprime el `SKILL.md` para agentes; `--raw` solo el markdown e `--install DIR` lo escribe. |
+| `version` | Versión y entorno. |
+
+Opciones de `transcribe`: `--model`, `--language {es,en,auto}`, `--device {auto,cuda,cpu}`,
+`--formats txt,srt,vtt,md,json`, `--output-dir`, `--mode {audio_transcribe,video_transcribe,download_only}`,
+`--quality`, `--keep-media`, `--word-timestamps`, `--no-vad`, `--force`, `--include-text`, `--progress` y
+`--settings RUTA`. Los valores por defecto salen de `settings.json` de la aplicación, que el CLI nunca modifica.
+Todos los comandos aceptan `--pretty` para indentar el JSON.
+
+```bash
+subtitula-cli transcribe reunion.mp4 --model small --language es --include-text
+subtitula-cli transcribe "https://www.youtube.com/watch?v=..." --progress 2> progreso.ndjson
+subtitula-cli list --query reunión --limit 5
+```
+
+### Contrato de salida
+
+- stdout: `{"ok": true, "command": "...", "version": "...", ...}`; si falla, `ok` es `false` y `error` es
+  `{"code": "...", "message": "..."}`. Lo que impriman bibliotecas externas se desvía a stderr.
+- `--progress` emite eventos NDJSON por stderr (`job_added`, `job_updated`, `engine`, `segment`,
+  `job_finished`, `notice`).
+- Códigos de salida: `0` correcto (completado u omitido), `1` algún trabajo falló o fue cancelado, `2` uso o
+  entrada incorrectos, `130` interrumpido con Ctrl+C.
+
+### Skill para agentes
+
+`subtitula-cli skill --install ~/.claude/skills` escribe `~/.claude/skills/subtitula-cli/SKILL.md` con la
+ruta absoluta del ejecutable, para que el agente sepa cuándo y cómo usar el CLI.
+
+### Dónde guarda los datos
+
+| Entorno | Datos (modelos, ajustes, registros) | Resultados |
+|---------|-------------------------------------|------------|
+| Código fuente (repositorio) | `data/` | `outputs/` |
+| Windows (instalado) | `%LOCALAPPDATA%\Subtitula` | `%USERPROFILE%\Videos\Subtitula` |
+| Linux | `$XDG_DATA_HOME/subtitula` o `~/.local/share/subtitula` | `~/Videos/Subtitula` |
+| macOS | `~/Library/Application Support/Subtitula` | `~/Videos/Subtitula` |
+
+Las variables de entorno `SUBTITULA_DATA_DIR` y `SUBTITULA_OUTPUT_DIR` tienen prioridad sobre todo lo anterior.
+
 ## Elegir modelo
 
 | Modelo | Calidad | Uso recomendado |
@@ -189,7 +253,7 @@ uv run pytest
 
 El código está en `whisper_studio/`: descargas (`downloader.py`), motor de transcripción
 (`transcriber.py`), exportación (`exporters.py`), cola de trabajos (`job_queue.py`),
-configuración (`config.py`), diagnóstico (`diagnostics.py`) e interfaz (`ui/`).
+configuración (`config.py`), diagnóstico (`diagnostics.py`), CLI (`cli/`) e interfaz (`ui/`).
 
 ### Crear el instalador
 
@@ -200,7 +264,7 @@ Requiere [NSIS 3](https://nsis.sourceforge.io/) (`winget install NSIS.NSIS`) y l
 powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
-Ejecuta las pruebas, empaqueta con PyInstaller (`packaging/whisper_studio.spec`) y genera
+Ejecuta las pruebas, empaqueta con PyInstaller (`packaging/whisper_studio.spec`, que genera `Subtitula.exe` y `subtitula-cli.exe` con un único `_internal`) y genera
 `dist/Subtitula-Setup-<versión>.exe` con `packaging/installer.nsi`. La versión sale de
 `whisper_studio.__version__` y debe coincidir con `pyproject.toml`. El icono se regenera con
 `uv run python packaging/make_icon.py`. Con `-SkipTests` se omiten las pruebas.

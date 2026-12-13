@@ -239,3 +239,10 @@ def test_path_with_prepends_only_missing_directories(tmp_path: Path) -> None:
     existing = os.pathsep.join(["/usr/bin", str(a)])
     assert path_with(existing, [a, b, b]) == os.pathsep.join([str(b), existing])
     assert path_with(existing, [a]) == existing
+
+
+def test_root_entry_script_runs_the_cli() -> None:
+    script = Path(__file__).resolve().parent.parent / "subtitula_cli.py"
+    proc = subprocess.run([sys.executable, str(script), "version"], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0
+    assert json.loads(proc.stdout)["command"] == "version"
