@@ -8,6 +8,7 @@ import pytest
 from whisper_studio import cli
 from whisper_studio.cli.context import CliContext
 from whisper_studio.downloader import DownloadProgress, DownloadResult, ProbeEntry, ProbeResult
+from whisper_studio.diagnostics import CheckResult
 from whisper_studio.errors import CancelledError
 from whisper_studio.models import Segment, TranscriptResult
 from whisper_studio.transcriber import EngineInfo
@@ -94,7 +95,19 @@ class Env:
             probe=self._probe,
             duration_probe=lambda path: 10.0,
             ffmpeg_available=True,
+            diagnostics=self._diagnostics,
+            model_downloader=self._download_model,
         )
+        self.checks: list[CheckResult] = [CheckResult("Python", True, "Python 3.12")]
+        self.downloaded: list[str] = []
+
+    def _diagnostics(self, config, deep_cuda=False):
+        self.deep_cuda = deep_cuda
+        return self.checks
+
+    def _download_model(self, name: str) -> str:
+        self.downloaded.append(name)
+        return str(self.tmp / "data" / "models" / name)
 
     def _probe(self, url: str) -> ProbeResult:
         result = self.probes[url]

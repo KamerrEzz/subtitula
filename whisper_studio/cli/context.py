@@ -45,6 +45,18 @@ def _default_probe(url: str) -> Any:
     return probe(url)
 
 
+def _default_diagnostics(config: Any, deep_cuda: bool = False) -> Any:
+    from whisper_studio.diagnostics import run_diagnostics
+
+    return run_diagnostics(config, deep_cuda)
+
+
+def _default_model_downloader(name: str) -> str:
+    from whisper_studio.transcriber import _default_downloader
+
+    return _default_downloader(name)
+
+
 @dataclass
 class CliContext:
     """Collaborators the commands build on; tests replace them so nothing touches models or network."""
@@ -55,3 +67,5 @@ class CliContext:
     probe: Callable[[str], Any] = _default_probe
     duration_probe: Callable[[Any], float | None] = media.probe_duration
     ffmpeg_available: bool | None = None
+    diagnostics: Callable[..., Any] = _default_diagnostics
+    model_downloader: Callable[[str], str] = _default_model_downloader
