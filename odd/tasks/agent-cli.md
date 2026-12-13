@@ -36,7 +36,7 @@ to stdout, and `main.py` imports tkinter at module level.
 - [x] T3 Library and environment commands: `list`, `show`, `models`, `doctor`, `version`.
 - [x] T4 Agent skill: `skill` prints SKILL.md with the resolved executable; `--install DIR` writes it.
 - [x] T5 Packaging and docs: `subtitula-cli.exe` console target, README CLI + Linux sections.
-- [ ] T6 Bump to 0.3.0, build installer, tag `v0.3.0`.
+- [x] T6 Bump to 0.3.0, build installer, tag `v0.3.0`.
 
 ## Constraints
 - TDD strict (RED → GREEN → REFACTOR), source: user global config, runner `uv run pytest`.
@@ -52,3 +52,11 @@ to stdout, and `main.py` imports tkinter at module level.
 - T5: RED test_root_entry_script_runs_the_cli (exit 2, script missing), GREEN; spec parses (ast), not built. installer.nsi unchanged: `File /r` copies the whole dist folder, so subtitula-cli.exe ships with no NSIS change.
 - T5 commit: c4b7c2f.
 - Review fixes: worker-liveness in drain, forced exit after a stuck interrupt, backslashreplace on std streams, command name in usage errors, NDJSON-only stderr under --progress (log events), env path expanduser and migration skip, skill payload docs, `list --limit` validation, README Linux GPU note; full suite 322 passed.
+- T6: version 0.3.0 (`4cf142e`); `packaging/build.ps1` with tests: 322 passed, `dist/Subtitula-Setup-0.3.0.exe`
+  (570 MB, SHA-256 `5613b2221ac8ca9056d1b9a0a9ac3c79a8647f4e50130d40fb99bfba2400f613`).
+- Frozen `subtitula-cli.exe`: `version`, `models` (uses `%LOCALAPPDATA%\Subtitula`), real `transcribe`
+  (tiny/cpu, NDJSON progress on stderr, exit 0), `probe` of a public YouTube video (deno resolved), `skill --raw`.
+- Not run for real: Linux install, YouTube download+transcribe end-to-end, `models --download`.
+
+## Next step
+Push `feat/agent-cli` + tag `v0.3.0` and publish the GitHub release with the installer (user decision).
