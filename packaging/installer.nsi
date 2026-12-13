@@ -14,6 +14,8 @@ SetCompressor /SOLID lzma
 
 !define APP_NAME "Subtitula"
 !define APP_EXE "Subtitula.exe"
+!define CLI_EXE "subtitula-cli.exe"
+!define PATH_SCRIPT "path_env.ps1"
 !define PUBLISHER "Kamerr Ezz"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Subtitula"
 !define OLD_UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YouTubeWhisperStudio"
@@ -35,6 +37,8 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
+!include "Sections.nsh"
+!include "WinMessages.nsh"
 
 !define MUI_ICON "app.ico"
 !define MUI_UNICON "app.ico"
@@ -60,7 +64,19 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 !insertmacro MUI_LANGUAGE "Spanish"
 
 LangString SecMainName ${LANG_SPANISH} "${APP_NAME} (obligatorio)"
+LangString SecPathName ${LANG_SPANISH} "Añadir subtitula-cli al PATH (terminal y agentes de IA)"
+LangString PathFailed ${LANG_SPANISH} "No se pudo modificar el PATH del sistema; usa la ruta completa de subtitula-cli."
 LangString SecDesktopName ${LANG_SPANISH} "Acceso directo en el escritorio"
+
+; A 32-bit installer resolves $SYSDIR to SysWOW64, which is fine: HKLM\SYSTEM is not WOW64-redirected.
+!macro RunPathEnv PREFIX ACTION
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\${PATH_SCRIPT}" -Action ${ACTION} -Dir "$INSTDIR"'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "$(PathFailed)"
+  ${EndIf}
+  SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+!macroend
 
 Function .onInit
   SetRegView 64
@@ -92,6 +108,7 @@ Section "!$(SecMainName)" SecMain
   ; A previous version may ship different files; stale ones in _internal can shadow the new ones.
   RMDir /r "$INSTDIR\_internal"
   File /r "${SOURCE_DIR}\*.*"
+  File "${PATH_SCRIPT}"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -113,9 +130,20 @@ Section "!$(SecMainName)" SecMain
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "EstimatedSize" "$0"
 SectionEnd
 
+Section "$(SecPathName)" SecPath
+  !insertmacro RunPathEnv "" Add
+SectionEnd
+
 Section /o "$(SecDesktopName)" SecDesktop
   SetShellVarContext all
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+SectionEnd
+
+; Lets an upgrade turn the PATH entry off again.
+Section "-PathCleanup"
+  ${IfNot} ${SectionIsSelected} ${SecPath}
+    !insertmacro RunPathEnv "" Remove
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"
@@ -130,7 +158,9 @@ Section "Uninstall"
 
   ; $INSTDIR may be a folder the user chose, so only our own files are removed before the final RMDir.
   RMDir /r "$INSTDIR\_internal"
+  !insertmacro RunPathEnv "" Remove
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\${PATH_SCRIPT}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

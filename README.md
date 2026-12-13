@@ -116,7 +116,9 @@ que un agente (o un script) puede leer el resultado sin interpretar texto.
 ### Instalar el CLI
 
 - **Windows (instalador)**: `subtitula-cli.exe` queda en la carpeta de instalación
-  (`C:\Program Files\Subtitula`). El instalador no modifica el PATH; usa la ruta completa o añádela tú.
+  (`C:\Program Files\Subtitula`). El instalador ofrece la casilla **Añadir subtitula-cli al PATH**
+  (marcada por defecto), que añade esa carpeta al PATH del sistema y la quita al desinstalar. Abre una
+  terminal nueva después de instalar para que el cambio surta efecto.
 - **Linux y macOS**: instala FFmpeg con tu gestor de paquetes (por ejemplo `sudo apt install ffmpeg` o
   `brew install ffmpeg`) y después `uv tool install git+https://github.com/KamerrEzz/subtitula`.
   Si usas `pipx`, es equivalente. En Linux la GPU requiere que el sistema tenga cuBLAS de CUDA 12 y cuDNN 9 (los necesita ctranslate2); sin ellos `--device auto` recurre a la CPU.
@@ -159,7 +161,7 @@ subtitula-cli list --query reunión --limit 5
 ### Skill para agentes
 
 `subtitula-cli skill --install ~/.claude/skills` escribe `~/.claude/skills/subtitula-cli/SKILL.md` con la
-ruta absoluta del ejecutable, para que el agente sepa cuándo y cómo usar el CLI.
+ruta absoluta del ejecutable, para que el agente sepa cuándo y cómo usar el CLI, aunque el PATH no esté configurado.
 
 ### Dónde guarda los datos
 
