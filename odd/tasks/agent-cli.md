@@ -1,0 +1,48 @@
+# Agent-first CLI (`subtitula-cli`) and Linux support
+
+## Objective
+Let AI agents drive Subtitula without the GUI: a headless CLI with JSON on stdout, NDJSON
+progress on stderr, stable exit codes, a self-describing agent skill, and a working install on
+Linux (`uv tool install` / pipx) besides the Windows installer.
+
+## Why
+The user wants their agent to transcribe videos and meetings and then work with the transcripts.
+The GUI is human-only; the frozen `Subtitula.exe` is windowed (`console=False`) so it cannot write
+to stdout, and `main.py` imports tkinter at module level.
+
+## Decisions
+- New package `whisper_studio/cli/` reusing `JobQueue`, `WhisperEngine`, `YtDlpDownloader`; never
+  imports tkinter. Entry points: `subtitula-cli` script, `python -m whisper_studio.cli`, and a
+  second console EXE `subtitula-cli.exe` in the same PyInstaller bundle.
+- Output contract: one JSON document on stdout per command (`ok`, `command`, payload, `error`);
+  anything third-party prints is diverted to stderr. `--progress` streams NDJSON events to stderr.
+- Exit codes: 0 ok, 1 some job failed, 2 usage/input error, 130 interrupted.
+- Commands: `transcribe`, `probe`, `list`, `show`, `models` (+ `--download`), `doctor`, `skill`
+  (print / `--install DIR`), `version`.
+- Settings: reads the app's `settings.json` as defaults, never writes it; flags override.
+- Status tokens in English (`completed`, `skipped`, `error`, `cancelled`); user error messages
+  stay as the app produces them.
+- Data dirs: env overrides `SUBTITULA_DATA_DIR` / `SUBTITULA_OUTPUT_DIR`; a package install
+  outside the repo uses per-user dirs (Windows `%LOCALAPPDATA%`, Linux `$XDG_DATA_HOME`/
+  `~/.local/share`, macOS `~/Library/Application Support`). Repo checkout keeps `data/` and
+  `outputs/`.
+- No PATH editing in the installer (NSIS 1024-char string limit truncates PATH); `skill --install`
+  writes the absolute executable path into the skill instead.
+- Version 0.3.0 (new feature, backwards compatible).
+
+## Tasks
+- [ ] T1 Per-user data/output dirs for package installs + env overrides; `[build-system]` and `subtitula-cli` script entry.
+- [ ] T2 CLI core: parser, output contract, `transcribe` (files, folders, YouTube videos/playlists) and `probe`.
+- [ ] T3 Library and environment commands: `list`, `show`, `models`, `doctor`, `version`.
+- [ ] T4 Agent skill: `skill` prints SKILL.md with the resolved executable; `--install DIR` writes it.
+- [ ] T5 Packaging and docs: `subtitula-cli.exe` console target, README CLI + Linux sections.
+- [ ] T6 Bump to 0.3.0, build installer, tag `v0.3.0`.
+
+## Constraints
+- TDD strict (RED → GREEN → REFACTOR), source: user global config, runner `uv run pytest`.
+- Route: T1–T5 delegated direct (one writer, 2+ non-trivial files); T6 inline.
+- RDD: off (global) — ordinary checks only.
+- Delivery: work-unit commits on `feat/agent-cli`; push/release are the user's decision.
+
+## Evidence
+(pending)
