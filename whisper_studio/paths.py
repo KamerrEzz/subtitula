@@ -22,16 +22,42 @@ def app_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
-def data_dir(frozen: bool | None = None, env: Mapping[str, str] | None = None) -> Path:
-    if frozen is None:
-        frozen = is_frozen()
-    if not frozen:
-        return app_root() / "data"
-    # The install dir under Program Files is read-only for normal users.
-    env = os.environ if env is None else env
+def _is_repo_checkout() -> bool:
+    return (app_root() / "pyproject.toml").is_file()
+
+
+def _env_override(env: Mapping[str, str], name: str) -> Path | None:
+    value = env.get(name, "").strip()
+    return Path(value) if value else None
+
+
+def _windows_data_dir(env: Mapping[str, str]) -> Path:
     base = env.get("LOCALAPPDATA")
     root = Path(base) if base else Path.home() / "AppData" / "Local"
     return root / DATA_DIR_NAME
+
+
+def data_dir(
+    frozen: bool | None = None, env: Mapping[str, str] | None = None, platform: str | None = None
+) -> Path:
+    if frozen is None:
+        frozen = is_frozen()
+    env = os.environ if env is None else env
+    override = _env_override(env, "SUBTITULA_DATA_DIR")
+    if override:
+        return override
+    if frozen:
+        # The install dir under Program Files is read-only for normal users.
+        return _windows_data_dir(env)
+    if _is_repo_checkout():
+        return app_root() / "data"
+    platform = sys.platform if platform is None else platform
+    if platform == "win32":
+        return _windows_data_dir(env)
+    if platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / DATA_DIR_NAME
+    xdg = env.get("XDG_DATA_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".local" / "share") / DATA_DIR_NAME.lower()
 
 
 def migrate_legacy_data_dir(frozen: bool | None = None, env: Mapping[str, str] | None = None) -> str:
@@ -52,15 +78,21 @@ def migrate_legacy_data_dir(frozen: bool | None = None, env: Mapping[str, str] |
     return "migrated"
 
 
-def default_output_dir(frozen: bool | None = None, env: Mapping[str, str] | None = None) -> Path:
+def default_output_dir(
+    frozen: bool | None = None, env: Mapping[str, str] | None = None, platform: str | None = None
+) -> Path:
     if frozen is None:
         frozen = is_frozen()
-    if not frozen:
-        return app_root() / "outputs"
     env = os.environ if env is None else env
-    profile = env.get("USERPROFILE")
+    override = _env_override(env, "SUBTITULA_OUTPUT_DIR")
+    if override:
+        return override
+    if not frozen and _is_repo_checkout():
+        return app_root() / "outputs"
+    platform = sys.platform if platform is None else platform
+    profile = env.get("USERPROFILE") if frozen or platform == "win32" else None
     home = Path(profile) if profile else Path.home()
-    return home / "Videos" / "Subtitula"
+    return home / "Videos" / DATA_DIR_NAME
 
 
 def bundled_bin_dir(frozen: bool | None = None) -> Path | None:

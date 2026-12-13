@@ -210,3 +210,60 @@ def test_long_titles_never_change_the_shared_group_folder() -> None:
 def test_a_typical_playlist_keeps_its_folder_name() -> None:
     d = paths.job_output_dir(BASE, LONG_TITLE, "x", LONG_PLAYLIST)
     assert d.parent.name == "Curso de OpenCode — Agentes de IA para Programar-[PLV4N6aVC6wjc]"
+
+
+def test_env_overrides_win_in_every_mode(tmp_path: Path) -> None:
+    env = {"SUBTITULA_DATA_DIR": str(tmp_path / "d"), "SUBTITULA_OUTPUT_DIR": str(tmp_path / "o")}
+    for frozen in (True, False):
+        assert paths.data_dir(frozen=frozen, env=env) == tmp_path / "d"
+        assert paths.default_output_dir(frozen=frozen, env=env) == tmp_path / "o"
+
+
+def test_blank_env_override_is_ignored(tmp_path: Path) -> None:
+    env = {"SUBTITULA_DATA_DIR": "  ", "LOCALAPPDATA": str(tmp_path)}
+    assert paths.data_dir(frozen=True, env=env) == tmp_path / "Subtitula"
+
+
+@pytest.fixture
+def installed_package(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setattr(paths, "app_root", lambda: tmp_path / "site-packages")
+    monkeypatch.setattr(paths.Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    return tmp_path
+
+
+def test_package_install_on_windows_uses_localappdata(installed_package: Path) -> None:
+    env = {"LOCALAPPDATA": str(installed_package / "Local"), "USERPROFILE": str(installed_package / "profile")}
+    assert paths.data_dir(frozen=False, env=env, platform="win32") == installed_package / "Local" / "Subtitula"
+    assert (
+        paths.default_output_dir(frozen=False, env=env, platform="win32")
+        == installed_package / "profile" / "Videos" / "Subtitula"
+    )
+
+
+def test_package_install_on_linux_follows_xdg(installed_package: Path) -> None:
+    env = {"XDG_DATA_HOME": str(installed_package / "xdg")}
+    assert paths.data_dir(frozen=False, env=env, platform="linux") == installed_package / "xdg" / "subtitula"
+    assert (
+        paths.default_output_dir(frozen=False, env=env, platform="linux")
+        == installed_package / "home" / "Videos" / "Subtitula"
+    )
+
+
+def test_package_install_on_linux_without_xdg_uses_local_share(installed_package: Path) -> None:
+    assert (
+        paths.data_dir(frozen=False, env={}, platform="linux")
+        == installed_package / "home" / ".local" / "share" / "subtitula"
+    )
+
+
+def test_package_install_on_macos_uses_application_support(installed_package: Path) -> None:
+    assert (
+        paths.data_dir(frozen=False, env={}, platform="darwin")
+        == installed_package / "home" / "Library" / "Application Support" / "Subtitula"
+    )
+
+
+def test_repo_checkout_keeps_local_dirs_on_every_platform() -> None:
+    for platform in ("win32", "linux", "darwin"):
+        assert paths.data_dir(frozen=False, env={}, platform=platform) == paths.app_root() / "data"
+        assert paths.default_output_dir(frozen=False, env={}, platform=platform) == paths.app_root() / "outputs"

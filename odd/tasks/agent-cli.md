@@ -31,7 +31,7 @@ to stdout, and `main.py` imports tkinter at module level.
 - Version 0.3.0 (new feature, backwards compatible).
 
 ## Tasks
-- [ ] T1 Per-user data/output dirs for package installs + env overrides; `[build-system]` and `subtitula-cli` script entry.
+- [x] T1 Per-user data/output dirs for package installs + env overrides; `[build-system]` and `subtitula-cli` script entry.
 - [ ] T2 CLI core: parser, output contract, `transcribe` (files, folders, YouTube videos/playlists) and `probe`.
 - [ ] T3 Library and environment commands: `list`, `show`, `models`, `doctor`, `version`.
 - [ ] T4 Agent skill: `skill` prints SKILL.md with the resolved executable; `--install DIR` writes it.
@@ -45,4 +45,4 @@ to stdout, and `main.py` imports tkinter at module level.
 - Delivery: work-unit commits on `feat/agent-cli`; push/release are the user's decision.
 
 ## Evidence
-(pending)
+- T1: RED 6 failed (new paths tests), GREEN full suite 266 passed (baseline 259).
