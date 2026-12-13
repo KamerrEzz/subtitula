@@ -1,4 +1,5 @@
 import json
+import logging
 import sys
 from typing import Any
 
@@ -21,7 +22,8 @@ def use_utf8_streams() -> None:
     # The Windows console defaults to a legacy code page that cannot encode transcripts.
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8")
+            # Titles from yt-dlp or undecodable Linux filenames can hold lone surrogates.
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
         except (AttributeError, ValueError, OSError):
             pass
 
@@ -78,3 +80,14 @@ class ProgressReporter:
             )
         elif isinstance(event, jq.Notice):
             self.emit("notice", level=event.level, message=event.message)
+
+
+class ProgressLogHandler(logging.Handler):
+    """Keeps stderr pure NDJSON while --progress is on by turning log records into events."""
+
+    def __init__(self, reporter: ProgressReporter) -> None:
+        super().__init__(level=logging.WARNING)
+        self._reporter = reporter
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._reporter.emit("log", level=record.levelname, message=record.getMessage())

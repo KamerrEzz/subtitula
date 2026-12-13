@@ -28,7 +28,7 @@ def _is_repo_checkout() -> bool:
 
 def _env_override(env: Mapping[str, str], name: str) -> Path | None:
     value = env.get(name, "").strip()
-    return Path(value) if value else None
+    return Path(value).expanduser() if value else None
 
 
 def _windows_data_dir(env: Mapping[str, str]) -> Path:
@@ -65,6 +65,8 @@ def migrate_legacy_data_dir(frozen: bool | None = None, env: Mapping[str, str] |
     if frozen is None:
         frozen = is_frozen()
     if not frozen:
+        return "not_needed"
+    if _env_override(os.environ if env is None else env, "SUBTITULA_DATA_DIR"):
         return "not_needed"
     target = data_dir(frozen=True, env=env)
     legacy = target.with_name(LEGACY_DATA_DIR_NAME)

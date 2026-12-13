@@ -52,9 +52,11 @@ def main(argv: Sequence[str] | None = None, ctx: CliContext | None = None) -> in
     pretty = "--pretty" in argv
     stdout = sys.stdout
     command: str | None = None
+    parser = build_parser()
     try:
-        args = build_parser().parse_args(argv)
+        args = parser.parse_args(argv)
     except CliError as exc:
+        command = next((token for token in argv if token in parser.command_names), None)
         result = _failure(exc.code, exc.message, exc.exit_code)
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else 0
@@ -67,4 +69,8 @@ def main(argv: Sequence[str] | None = None, ctx: CliContext | None = None) -> in
     text = result.raw if result.raw is not None else output.dumps(_document(command, result), pretty)
     stdout.write(text if text.endswith("\n") else text + "\n")
     stdout.flush()
+    if result.force_exit:
+        # A worker stuck in native code would hang or crash interpreter finalization.
+        sys.stderr.flush()
+        ctx.hard_exit(result.exit_code)
     return result.exit_code

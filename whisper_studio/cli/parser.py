@@ -28,4 +28,5 @@ def build_parser() -> JsonArgumentParser:
     sub: Any = parser.add_subparsers(dest="command", metavar="COMMAND")
     for module in (runner, library, skill):
         module.register(sub, common)
+    parser.command_names = tuple(sub.choices)  # type: ignore[attr-defined]
     return parser

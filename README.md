@@ -119,7 +119,7 @@ que un agente (o un script) puede leer el resultado sin interpretar texto.
   (`C:\Program Files\Subtitula`). El instalador no modifica el PATH; usa la ruta completa o añádela tú.
 - **Linux y macOS**: instala FFmpeg con tu gestor de paquetes (por ejemplo `sudo apt install ffmpeg` o
   `brew install ffmpeg`) y después `uv tool install git+https://github.com/KamerrEzz/subtitula`.
-  Si usas `pipx`, es equivalente. En Linux la GPU requiere CUDA 12 y cuDNN 9 instalados en el sistema; sin ellos se usa la CPU.
+  Si usas `pipx`, es equivalente. En Linux la GPU requiere que el sistema tenga cuBLAS de CUDA 12 y cuDNN 9 (los necesita ctranslate2); sin ellos `--device auto` recurre a la CPU.
 - **Desde el código**: `uv run subtitula-cli <comando>`.
 
 ### Comandos

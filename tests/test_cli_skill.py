@@ -76,3 +76,30 @@ def test_rendered_command_is_executable_guidance(env: Env) -> None:
     text = skill.render(skill.resolve_command(False, lambda name: None, sys.executable))
     assert f"{sys.executable} -m whisper_studio.cli transcribe" in text
     json.dumps(text)
+
+
+def test_skill_documents_the_payload_keys_of_every_command(env: Env, capsys) -> None:
+    from cli_helpers import PLAYLIST
+    from test_cli_library import make_job
+
+    text = skill.render("subtitula-cli")
+    out = make_job(env.out, "job", "Charla", "2026-01-01T10:00:00", segments=True)
+    env.probes["https://www.youtube.com/playlist?list=PL1"] = PLAYLIST
+    runs = [
+        ("probe", "https://www.youtube.com/playlist?list=PL1"), ("list",), ("show", str(out), "--segments"),
+        ("models",), ("doctor",), ("version",), ("transcribe", str(env.media())),
+    ]
+    for argv in runs:
+        _, payload, _ = env.run(capsys, *argv)
+        for key in payload:
+            assert f"`{key}`" in text or f"{key}[" in text or f"{key}{{" in text, f"{argv[0]}: {key}"
+        for nested in ("items", "jobs"):
+            for entry in payload.get(nested, [])[:1]:
+                for key in entry:
+                    assert key in text, f"{argv[0]}.{nested}: {key}"
+
+
+def test_skill_explains_help_and_stderr_behaviour() -> None:
+    text = skill.render("subtitula-cli")
+    assert "-h" in text and "not JSON" in text
+    assert '"event": "log"' in text or "`log`" in text

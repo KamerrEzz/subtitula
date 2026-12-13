@@ -21,6 +21,7 @@ class FakeEngine:
         self.flags: list[tuple[str | None, bool, bool]] = []
         self.failing: dict[str, Exception] = {}
         self.chatter = False
+        self.hold = False
         self.on_start: Callable[[], None] | None = None
 
     def ensure_loaded(self, model: str, device: str, on_status: Callable[[str], None]) -> EngineInfo:
@@ -42,7 +43,7 @@ class FakeEngine:
             on_segment(seg, seg.end / 2.0)
             if cancel_event.is_set():
                 raise CancelledError()
-        while self.on_start and not cancel_event.wait(0.05):
+        while self.hold and not cancel_event.wait(0.05):
             pass
         if cancel_event.is_set():
             raise CancelledError()

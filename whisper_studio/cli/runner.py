@@ -1,4 +1,5 @@
 import argparse
+import logging
 import queue
 import time
 from dataclasses import dataclass, replace
@@ -9,7 +10,7 @@ from urllib.parse import urlparse
 from whisper_studio import media
 from whisper_studio.cli import artifacts
 from whisper_studio.cli.context import CliContext, CliError, CommandResult, UsageError
-from whisper_studio.cli.output import STATUS_TOKENS, ProgressReporter
+from whisper_studio.cli.output import STATUS_TOKENS, ProgressLogHandler, ProgressReporter
 from whisper_studio.config import (
     DEVICES,
     DOWNLOAD_MODES,
@@ -29,6 +30,7 @@ from whisper_studio.transcriber import EngineInfo
 
 _POLL_S = 0.2
 _INTERRUPT_GRACE_S = 15.0
+_SHUTDOWN_TIMEOUT_S = 5.0
 
 
 @dataclass(frozen=True)
@@ -130,6 +132,7 @@ def _enqueue(q: JobQueue, items: list[LocalInput | YoutubeInput], mode: str) -> 
 
 
 def _drain(q: JobQueue, reporter: ProgressReporter) -> tuple[bool, EngineInfo | None]:
+    """Returns (interrupted, engine). Also returns when the worker died without announcing the end."""
     interrupted = False
     deadline = 0.0
     engine: EngineInfo | None = None
@@ -139,6 +142,8 @@ def _drain(q: JobQueue, reporter: ProgressReporter) -> tuple[bool, EngineInfo | 
             reporter.handle(event)
         except queue.Empty:
             if interrupted and time.monotonic() > deadline:
+                break
+            if not q.worker_alive and q.events.empty():
                 break
             continue
         except KeyboardInterrupt:
@@ -191,6 +196,29 @@ def _summary(jobs: list[Job]) -> dict[str, int]:
     }
 
 
+def _route_logs_to_progress(reporter: ProgressReporter) -> logging.Handler:
+    logger = logging.getLogger("whisper_studio")
+    for existing in list(logger.handlers):
+        if type(existing) is logging.StreamHandler:
+            logger.removeHandler(existing)
+    handler = ProgressLogHandler(reporter)
+    logger.addHandler(handler)
+    return handler
+
+
+def _close_orphans(jobs: list[Job], interrupted: bool) -> list[Job]:
+    """Jobs left unfinished once the worker is gone can never complete."""
+    for job in jobs:
+        if job.is_finished:
+            continue
+        if interrupted:
+            job.status = JobStatus.CANCELLED
+        else:
+            job.status = JobStatus.ERROR
+            job.error = "The transcription worker stopped unexpectedly."
+    return jobs
+
+
 def cmd_transcribe(args: argparse.Namespace, ctx: CliContext) -> CommandResult:
     cfg = build_config(args)
     items = resolve_inputs(args.inputs, ctx.probe)
@@ -199,11 +227,16 @@ def cmd_transcribe(args: argparse.Namespace, ctx: CliContext) -> CommandResult:
     _enqueue(q, items, cfg.download_mode)
     reporter = ProgressReporter(args.progress)
     q.start(cfg)
+    handler = _route_logs_to_progress(reporter) if args.progress else None
     try:
         interrupted, info = _drain(q, reporter)
     finally:
-        q.shutdown()
-    jobs = q.jobs()
+        if q.worker_alive:
+            q.shutdown(_SHUTDOWN_TIMEOUT_S)
+        if handler is not None:
+            logging.getLogger("whisper_studio").removeHandler(handler)
+    force_exit = interrupted and q.worker_alive
+    jobs = _close_orphans(q.jobs(), interrupted)
     summary = _summary(jobs)
     payload = {
         "jobs": [_job_payload(j, args.include_text) for j in jobs],
@@ -216,7 +249,8 @@ def cmd_transcribe(args: argparse.Namespace, ctx: CliContext) -> CommandResult:
         },
     }
     if interrupted:
-        return CommandResult(payload, 130, {"code": "interrupted", "message": "Interrupted; pending jobs were cancelled."})
+        error = {"code": "interrupted", "message": "Interrupted; pending jobs were cancelled."}
+        return CommandResult(payload, 130, error, force_exit=force_exit)
     bad = summary["failed"] + summary["cancelled"]
     if bad:
         message = f"{bad} of {summary['total']} jobs did not complete."

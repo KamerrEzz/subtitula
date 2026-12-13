@@ -151,3 +151,12 @@ def test_version(env: Env, capsys) -> None:
     assert code == 0 and payload["version"] == __version__
     assert payload["python"].startswith("3.") and payload["platform"] == sys.platform
     assert payload["frozen"] is False and payload["executable"] == sys.executable
+
+
+def test_list_limit_zero_means_unlimited_and_negative_is_rejected(env: Env, capsys) -> None:
+    make_job(env.out, "a", "A", "2026-01-01T10:00:00")
+    make_job(env.out, "b", "B", "2026-01-02T10:00:00")
+    _, payload, _ = env.run(capsys, "list", "--limit", "0")
+    assert len(payload["items"]) == 2
+    code, payload, _ = env.run(capsys, "list", "--limit", "-1")
+    assert code == 2 and payload["error"]["code"] == "usage_error"

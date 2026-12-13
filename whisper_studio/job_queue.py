@@ -141,6 +141,11 @@ class JobQueue:
         with self._lock:
             return self._worker is not None
 
+    @property
+    def worker_alive(self) -> bool:
+        with self._lock:
+            return self._worker is not None and self._worker.is_alive()
+
     def jobs(self) -> list[Job]:
         with self._lock:
             return [copy.copy(j) for j in self._jobs]

@@ -50,3 +50,5 @@ to stdout, and `main.py` imports tkinter at module level.
 - T3: RED 13 errors (CliContext lacked diagnostics/model_downloader, commands missing), GREEN 13 library tests; full suite 305 passed, commit 119e5cd.
 - T4: RED collection error (no whisper_studio.cli.skill), GREEN 6 skill tests; full suite 311 passed, commit 7c60e4c.
 - T5: RED test_root_entry_script_runs_the_cli (exit 2, script missing), GREEN; spec parses (ast), not built. installer.nsi unchanged: `File /r` copies the whole dist folder, so subtitula-cli.exe ships with no NSIS change.
+- T5 commit: c4b7c2f.
+- Review fixes: worker-liveness in drain, forced exit after a stuck interrupt, backslashreplace on std streams, command name in usage errors, NDJSON-only stderr under --progress (log events), env path expanduser and migration skip, skill payload docs, `list --limit` validation, README Linux GPU note; full suite 322 passed.

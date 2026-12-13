@@ -215,6 +215,7 @@ def test_pretty_indents_output(env: Env, capsys) -> None:
 
 def test_interrupt_cancels_and_reports_130(env: Env, capsys) -> None:
     env.engine.on_start = _thread.interrupt_main
+    env.engine.hold = True
     code, payload, _ = env.run(capsys, "transcribe", str(env.media("a")), str(env.media("b")))
     assert code == 130
     assert payload["ok"] is False and payload["error"]["code"] == "interrupted"
@@ -246,3 +247,75 @@ def test_root_entry_script_runs_the_cli() -> None:
     proc = subprocess.run([sys.executable, str(script), "version"], capture_output=True, text=True, check=False)
     assert proc.returncode == 0
     assert json.loads(proc.stdout)["command"] == "version"
+
+
+class Fatal(BaseException):
+    """Escapes the queue's `except Exception` handlers and kills the worker thread."""
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_dead_worker_does_not_hang_and_marks_unfinished_jobs(env: Env, capsys) -> None:
+    env.engine.failing["a"] = Fatal()
+    code, payload, _ = env.run(capsys, "transcribe", str(env.media("a")), str(env.media("b")))
+    assert code == 1 and payload["error"]["code"] == "jobs_failed"
+    assert [j["status"] for j in payload["jobs"]] == ["error", "error"]
+    assert "stopped unexpectedly" in payload["jobs"][1]["error"]
+    assert payload["summary"]["failed"] == 2
+
+
+def test_interrupt_with_a_stuck_worker_forces_the_exit(env: Env, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+
+    from whisper_studio.cli import runner
+
+    release = threading.Event()
+    monkeypatch.setattr(runner, "_INTERRUPT_GRACE_S", 0.3)
+    monkeypatch.setattr(runner, "_SHUTDOWN_TIMEOUT_S", 0.1)
+    exits: list[int] = []
+    env.ctx.hard_exit = exits.append
+
+    def stuck() -> None:
+        _thread.interrupt_main()
+        release.wait(5)
+
+    env.engine.on_start = stuck
+    env.engine.hold = True
+    try:
+        code, payload, _ = env.run(capsys, "transcribe", str(env.media("a")))
+    finally:
+        release.set()
+    assert code == 130 and exits == [130]
+    assert payload["error"]["code"] == "interrupted"
+
+
+def test_lone_surrogates_in_titles_do_not_break_the_json(env: Env, capsys) -> None:
+    from cli_helpers import VIDEO
+    from dataclasses import replace
+
+    env.probes[URL] = replace(VIDEO, title="Bad \udcff title")
+    code, payload, _ = env.run(capsys, "probe", URL)
+    assert code == 0 and payload["title"] == "Bad \udcff title"
+
+
+def test_usage_error_names_the_subcommand(env: Env, capsys) -> None:
+    _, payload, _ = env.run(capsys, "transcribe", "--model", "huge", "x.wav", output=False)
+    assert payload["command"] == "transcribe"
+    _, payload, _ = env.run(capsys, "--bogus", output=False)
+    assert payload["command"] is None
+
+
+def test_progress_keeps_stderr_pure_ndjson_for_log_records(env: Env, capsys) -> None:
+    import logging
+
+    from whisper_studio.logging_setup import get_logger
+
+    root = logging.getLogger("whisper_studio")
+    plain = logging.StreamHandler(sys.stderr)
+    root.addHandler(plain)
+    env.engine.on_start = lambda: get_logger("t").warning("careful")
+    try:
+        _, _, err = env.run(capsys, "transcribe", str(env.media()), "--progress")
+    finally:
+        root.removeHandler(plain)
+    events = [json.loads(line) for line in err.splitlines()]
+    assert {"event": "log", "level": "WARNING", "message": "careful"} in events

@@ -267,3 +267,19 @@ def test_repo_checkout_keeps_local_dirs_on_every_platform() -> None:
     for platform in ("win32", "linux", "darwin"):
         assert paths.data_dir(frozen=False, env={}, platform=platform) == paths.app_root() / "data"
         assert paths.default_output_dir(frozen=False, env={}, platform=platform) == paths.app_root() / "outputs"
+
+
+def test_env_overrides_expand_the_home_directory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    env = {"SUBTITULA_DATA_DIR": "~/d", "SUBTITULA_OUTPUT_DIR": "~/o"}
+    assert paths.data_dir(frozen=False, env=env) == tmp_path / "d"
+    assert paths.default_output_dir(frozen=False, env=env) == tmp_path / "o"
+
+
+def test_migration_is_skipped_when_the_data_dir_is_overridden(tmp_path: Path) -> None:
+    legacy = tmp_path / "Local" / "YouTubeWhisperStudio"
+    legacy.mkdir(parents=True)
+    env = {**_legacy_env(tmp_path), "SUBTITULA_DATA_DIR": str(tmp_path / "custom")}
+    assert paths.migrate_legacy_data_dir(frozen=True, env=env) == "not_needed"
+    assert legacy.exists()

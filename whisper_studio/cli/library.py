@@ -15,6 +15,16 @@ from whisper_studio.paths import data_dir, is_frozen
 _MODEL_REPO = "models--Systran--faster-whisper-{}"
 
 
+def _non_negative(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"invalid value {text!r} (expected an integer >= 0)")
+    return value
+
+
 def _settings(args: argparse.Namespace) -> tuple[Path, Any]:
     path = Path(args.settings) if args.settings else default_settings_path()
     return path, load_config(path)
@@ -156,7 +166,7 @@ def _with_settings(parser: argparse.ArgumentParser) -> None:
 def register(sub: Any, common: argparse.ArgumentParser) -> None:
     ls = sub.add_parser("list", parents=[common], help="list finished transcriptions, newest first")
     ls.add_argument("--output-dir", metavar="DIR")
-    ls.add_argument("--limit", type=int, metavar="N")
+    ls.add_argument("--limit", type=_non_negative, metavar="N", help="maximum items; 0 means no limit")
     ls.add_argument("--query", metavar="TEXT", help="case-insensitive filter on title and source")
     _with_settings(ls)
     ls.set_defaults(handler=cmd_list)

@@ -82,9 +82,22 @@ stdout is one JSON object: `{"ok": bool, "command": str, "version": str, ...payl
 | 2 | bad usage or input (missing path, unsupported URL, invalid option, nothing found) | `usage_error`, `invalid_input`, `not_found` |
 | 130 | interrupted (Ctrl+C); pending jobs were cancelled | `interrupted` |
 
-`transcribe` payload: `jobs[]` with `id, kind, source, title, status, error, output_dir, files{fmt: path}, metadata, duration, language` (+ `text` with `--include-text`, `media[]` for downloads), `summary{total, completed, skipped, failed, cancelled}` and `engine{model, device, compute_type, fallback_reason}`. Job `status` is one of `completed`, `skipped`, `error`, `cancelled`. A `skipped` job already had a transcript: read its `files`.
+### Payloads
 
-With `--progress`, stderr carries one JSON object per line: `job_added`, `job_updated`, `engine`, `segment` (`start`, `end`, `text`), `job_finished`, `notice`. stdout is still only the final result.
+Every payload also carries `ok`, `command` and `version`.
+
+- `transcribe`: `jobs[]`, `summary{total, completed, skipped, failed, cancelled}`, `engine{model, device, compute_type, fallback_reason}` (null if no model was loaded). Each job: `id, kind, source, title, status, error, output_dir, files{fmt: path}, metadata, duration, language`, plus `text` with `--include-text` and `media[]` when media files were kept. `status` is `completed`, `skipped`, `error` or `cancelled`. A `skipped` job already had a transcript: read its `files`.
+- `probe`: `kind` (video or playlist), `id`, `title`, `duration`, `webpage_url`, `entries[]` (`id, title, url, duration`), `unavailable_count`.
+- `list`: `output_dir`, `total` (matches before `--limit`), `items[]` newest first. Each item: `title, source, kind, video_id, duration, language, model, created_at, output_dir, files`. `--limit N` keeps N items; `0` or no flag means all.
+- `show`: `title`, `output_dir`, `files`, `metadata{...}`, `text` (omitted with `--no-text`) and `segments` (only with `--segments`; null when the job was made without the `json` format).
+- `models`: `models[]` (`name, installed, path`), `data_dir`, `default_model`, and `downloaded{name, path}` after `--download`.
+- `doctor`: `checks[]` (`name, ok, detail, fix`; `ok` null is a warning), `paths{data_dir, output_dir, settings}`, `platform`, `frozen`, `ffmpeg` (path or null). Exit 1 if any check has `ok` false.
+- `version`: `version`, `python`, `platform`, `frozen`, `executable`.
+- `skill`: `skill_markdown`, or `installed` (the written path) with `--install`.
+
+`-h` or `--help` prints plain help text, not JSON.
+
+With `--progress`, stderr carries one JSON object per line: `job_added`, `job_updated`, `engine`, `segment` (`start`, `end`, `text`), `job_finished`, `notice`, and `log` (`level`, `message`; warnings from the tool itself). Parse only lines that start with `{`: third-party libraries can still write progress bars to stderr. stdout is still only the final result.
 
 ## Workflows
 

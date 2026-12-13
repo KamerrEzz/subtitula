@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -25,6 +26,7 @@ class CommandResult:
     exit_code: int = 0
     error: dict[str, str] | None = None
     raw: str | None = None
+    force_exit: bool = False
 
 
 def _default_engine() -> Any:
@@ -69,3 +71,4 @@ class CliContext:
     ffmpeg_available: bool | None = None
     diagnostics: Callable[..., Any] = _default_diagnostics
     model_downloader: Callable[[str], str] = _default_model_downloader
+    hard_exit: Callable[[int], Any] = os._exit
