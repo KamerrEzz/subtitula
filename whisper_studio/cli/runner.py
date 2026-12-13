@@ -175,7 +175,8 @@ def _job_payload(job: Job, include_text: bool) -> dict[str, Any]:
     if out_dir and (found := artifacts.media_files(out_dir)):
         payload["media"] = found
     if include_text:
-        payload["text"] = (artifacts.read_transcript(out_dir) if out_dir else None) or job.transcript_text or None
+        text = artifacts.read_transcript(out_dir) if out_dir else None
+        payload["text"] = text if text is not None else (job.transcript_text or None)
     return payload
 
 
