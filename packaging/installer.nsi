@@ -160,6 +160,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\_internal"
   !insertmacro RunPathEnv "" Remove
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\${CLI_EXE}"
   Delete "$INSTDIR\${PATH_SCRIPT}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

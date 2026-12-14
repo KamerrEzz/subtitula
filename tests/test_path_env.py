@@ -118,5 +118,7 @@ def test_variables_are_not_expanded(scratch_key):
 def test_installer_removes_cli_exe_and_uses_path_script():
     text = NSI.read_text(encoding="utf-8")
     uninstall = text[text.index('Section "Uninstall"'):]
+    assert "subtitula-cli.exe" in text
+    assert "CLI_EXE" in uninstall
     assert "path_env.ps1" in text
     assert "RunPathEnv \"\" Remove" in uninstall

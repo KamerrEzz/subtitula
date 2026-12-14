@@ -11,7 +11,7 @@ Objective: the Windows installer offers a checkbox (on by default) that adds the
 ## Tasks
 - [x] T1 `packaging/path_env.ps1` Add/Remove with tests (`tests/test_path_env.py`)
 - [x] T2 `installer.nsi`: SecPath section, remove when unselected, broadcast, uninstall Remove
-- [ ] T3 Fix uninstall leaving `subtitula-cli.exe` (static test)
+- [x] T3 Fix uninstall leaving `subtitula-cli.exe` (static test)
 - [x] T4 README and skill wording
 - [ ] T5 Bump 0.3.1 + `uv lock`
 
