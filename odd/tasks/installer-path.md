@@ -13,6 +13,7 @@ Objective: the Windows installer offers a checkbox (on by default) that adds the
 - [x] T2 `installer.nsi`: SecPath section, remove when unselected, broadcast, uninstall Remove
 - [x] T3 Fix uninstall leaving `subtitula-cli.exe` (static test)
 - [x] T4 README and skill wording
-- [ ] T5 Bump 0.3.1 + `uv lock`
+- [x] T5 Bump 0.3.1 + `uv lock`
 
 ## Evidence
+- 8f79c3d feat, 1aa572b fix; pytest 331 passed (baseline 322 + 9 new); RED observed first (8 failed, 1 passed).
